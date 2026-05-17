@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Production Job Portal - Recruitment System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js"></script>
+    <style>
+        .loading-spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border-left-color: #4f46e5;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .tab-active { border-bottom: 3px solid #4f46e5; color: #4f46e5; font-weight: bold; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 font-sans">
+
+    <!-- Navbar -->
+    <nav class="bg-white border-b border-slate-200 sticky top-0 z-50">
+        <div class="container mx-auto px-4 h-16 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <div class="bg-indigo-600 p-2 rounded-lg text-white">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+                </div>
+                <span class="text-xl font-black tracking-tight text-indigo-900">PROD-CONNECT</span>
+            </div>
+            <div id="auth-status" class="text-xs font-mono bg-slate-100 px-3 py-1 rounded-full text-slate-500">
+                Menghubungkan...
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-6 max-w-4xl">
+        
+        <!-- Tab Navigation -->
+        <div class="flex border-b border-slate-200 mb-6 overflow-x-auto no-scrollbar">
+            <button onclick="showSection('find')" id="tab-find" class="tab-active px-6 py-3 whitespace-nowrap">Cari Kerja</button>
+            <button onclick="showSection('post')" id="tab-post" class="px-6 py-3 whitespace-nowrap">Pasang Lowongan</button>
+            <button onclick="showSection('manage')" id="tab-manage" class="px-6 py-3 whitespace-nowrap">Kelola Lowongan (Inbox)</button>
+        </div>
+
+        <!-- Section: Cari Kerja -->
+        <section id="sec-find" class="space-y-4">
+            <h2 class="text-lg font-bold">Lowongan Tersedia</h2>
+            <div id="job-feed" class="grid gap-4 text-center py-10"><div class="loading-spinner mx-auto"></div></div>
+        </section>
+
+        <!-- Section: Pasang Lowongan -->
+        <section id="sec-post" class="hidden animate-in fade-in duration-300">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <h2 class="text-xl font-bold mb-4 text-indigo-900">Buat Lowongan Baru</h2>
+                <form id="form-post" class="space-y-4">
+                    <div class="grid md:grid-cols-2 gap-4">
+                        <div class="space-y-1">
+                            <label class="text-sm font-semibold">Nama Pekerjaan</label>
+                            <input type="text" id="in-title" placeholder="Contoh: Operator Bubut" required class="w-full border rounded-xl p-3 outline-indigo-600">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-sm font-semibold">Lokasi Pabrik</label>
+                            <input type="text" id="in-loc" placeholder="Cikarang, Bekasi" required class="w-full border rounded-xl p-3 outline-indigo-600">
+                        </div>
+                    </div>
+                    
+                    <div class="grid md:grid-cols-2 gap-4">
+                        <div class="space-y-1">
+                            <label class="text-sm font-semibold">Kisaran Gaji</label>
+                            <input type="text" id="in-salary" placeholder="Contoh: 5jt - 7jt" required class="w-full border rounded-xl p-3 outline-indigo-600">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-sm font-semibold">Minimal Pengalaman (Tahun)</label>
+                            <input type="number" id="in-exp" placeholder="Contoh: 1" required class="w-full border rounded-xl p-3 outline-indigo-600">
+                        </div>
+                    </div>
+
+                    <div class="space-y-1">
+                        <label class="text-sm font-semibold text-emerald-600">Nomor WhatsApp Anda (Untuk Dihubungi Langsung)</label>
+                        <input type="text" id="in-phone" placeholder="Contoh: 628123456789" required class="w-full border border-emerald-300 rounded-xl p-3 outline-emerald-600">
+                        <p class="text-[10px] text-slate-400 italic">*Gunakan awalan 62 tanpa tanda + atau spasi</p>
+                    </div>
+
+                    <div class="space-y-1">
+                        <label class="text-sm font-semibold">Deskripsi & Syarat Detail</label>
+                        <textarea id="in-desc" rows="4" placeholder="Sebutkan detail pekerjaan dan syarat tambahan..." required class="w-full border rounded-xl p-3 outline-indigo-600"></textarea>
+                    </div>
+                    <button type="submit" class="w-full bg-indigo-600 text-white font-bold py-3 rounded-xl hover:bg-indigo-700 transition">Publikasikan Sekarang</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- Section: Kelola Lowongan (Inbox) -->
+        <section id="sec-manage" class="hidden space-y-4">
+            <h2 class="text-lg font-bold">Inbox Pelamar</h2>
+            <div id="my-jobs-list" class="grid gap-4">
+                <div class="loading-spinner mx-auto"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modal Message -->
+    <div id="notif-modal" class="fixed inset-0 bg-slate-900/60 hidden flex items-center justify-center p-4 z-[60]">
+        <div class="bg-white p-8 rounded-3xl max-w-sm w-full text-center shadow-2xl">
+            <div id="modal-icon" class="text-5xl mb-4">✔️</div>
+            <h3 id="modal-title" class="text-xl font-black mb-2">Berhasil</h3>
+            <p id="modal-msg" class="text-slate-600 mb-6">Data telah disinkronkan.</p>
+            <button onclick="closeModal()" class="w-full bg-indigo-600 text-white font-bold py-3 rounded-xl transition">Tutup</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDocs, collection, query, onSnapshot, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'recruitment-wa-v3';
+
+        let user = null;
+
+        async function startAuth() {
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                await signInWithCustomToken(auth, __initial_auth_token);
+            } else {
+                await signInAnonymously(auth);
+            }
+        }
+
+        onAuthStateChanged(auth, (u) => {
+            if (u) {
+                user = u;
+                document.getElementById('auth-status').innerText = `ID: ${u.uid.substring(0,8)}`;
+                loadAllJobs();
+                loadMyPostedJobs();
+            }
+        });
+
+        window.showSection = (name) => {
+            ['find', 'post', 'manage'].forEach(s => {
+                const sec = document.getElementById(`sec-${s}`);
+                const tab = document.getElementById(`tab-${s}`);
+                if (sec) sec.classList.add('hidden');
+                if (tab) tab.classList.remove('tab-active');
+            });
+            document.getElementById(`sec-${name}`).classList.remove('hidden');
+            document.getElementById(`tab-${name}`).classList.add('tab-active');
+        }
+
+        // POSTING JOB
+        document.getElementById('form-post').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if(!user) return;
+            
+            try {
+                const jobData = {
+                    title: document.getElementById('in-title').value,
+                    location: document.getElementById('in-loc').value,
+                    salary: document.getElementById('in-salary').value,
+                    experience: document.getElementById('in-exp').value,
+                    phone: document.getElementById('in-phone').value.replace(/\D/g,''), // Hapus karakter non-digit
+                    desc: document.getElementById('in-desc').value,
+                    owner: user.uid,
+                    timestamp: serverTimestamp()
+                };
+                
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'jobs'), jobData);
+                showModal('Berhasil!', 'Lowongan Anda sudah online.', '📢');
+                document.getElementById('form-post').reset();
+                showSection('manage');
+            } catch (err) {
+                showModal('Gagal', err.message, '❌');
+            }
+        });
+
+        // LOAD FEED
+        function loadAllJobs() {
+            const container = document.getElementById('job-feed');
+            onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'jobs'), (snap) => {
+                container.innerHTML = '';
+                if(snap.empty) {
+                    container.innerHTML = '<p class="py-10 text-slate-400">Belum ada lowongan.</p>';
+                    return;
+                }
+                
+                snap.forEach(docSnap => {
+                    const job = docSnap.data();
+                    const el = document.createElement('div');
+                    el.className = "bg-white p-5 rounded-2xl border border-slate-200 shadow-sm transition hover:border-indigo-300";
+                    
+                    // Template pesan WhatsApp
+                    const waMessage = encodeURIComponent(`Halo, saya tertarik dengan lowongan "${job.title}" yang di-posting di Prod-Connect. Apakah masih tersedia?`);
+                    const waLink = `https://wa.me/${job.phone}?text=${waMessage}`;
+
+                    el.innerHTML = `
+                        <div class="flex flex-col md:flex-row justify-between items-start gap-4">
+                            <div class="flex-1 text-left">
+                                <div class="flex gap-2 mb-2">
+                                    <span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded uppercase">${job.location}</span>
+                                    <span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded uppercase">Min. ${job.experience} Thn</span>
+                                </div>
+                                <h3 class="text-lg font-black mt-1 text-slate-900">${job.title}</h3>
+                                <p class="text-indigo-600 font-bold text-sm mt-1">Gaji: ${job.salary}</p>
+                                <p class="text-sm text-slate-500 mt-2">${job.desc}</p>
+                            </div>
+                            <div class="flex flex-col gap-2 w-full md:w-auto">
+                                <button onclick="applyNow('${docSnap.id}', '${job.title}', '${job.owner}')" class="bg-indigo-600 text-white px-6 py-2 rounded-xl font-bold hover:bg-indigo-700 transition">Kirim Lamaran</button>
+                                <a href="${waLink}" target="_blank" class="bg-emerald-500 text-white px-6 py-2 rounded-xl font-bold hover:bg-emerald-600 transition text-center flex items-center justify-center gap-2">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M13.601 2.326A7.854 7.854 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.933 7.933 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.898 7.898 0 0 0 13.6 2.326zM7.994 14.521a6.573 6.573 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.557 6.557 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592zm3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.015-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.729.729 0 0 0-.529.247c-.182.198-.691.677-.691 1.654 0 .977.71 1.916.81 2.049.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232z"/></svg>
+                                    Chat WA
+                                </a>
+                            </div>
+                        </div>
+                    `;
+                    container.appendChild(el);
+                });
+            }, (err) => console.error(err));
+        }
+
+        // APPLY SYSTEM
+        window.applyNow = async (jobId, title, ownerId) => {
+            const name = prompt("Masukkan Nama Lengkap:");
+            if(!name) return;
+            const phone = prompt("No. WhatsApp Anda:");
+            if(!phone) return;
+            const exp = prompt("Berapa tahun pengalaman?");
+            if(!exp) return;
+
+            try {
+                const inboxRef = collection(db, 'artifacts', appId, 'public', 'data', 'inbox');
+                await addDoc(inboxRef, {
+                    jobId, jobTitle: title, applicantName: name, applicantPhone: phone,
+                    applicantExp: exp, applicantUid: user.uid, jobOwner: ownerId,
+                    timestamp: serverTimestamp()
+                });
+                showModal('Terkirim!', 'Lamaran Anda sudah masuk ke Inbox Pemberi Kerja.', '🚀');
+            } catch (err) {
+                showModal('Gagal', err.message, '❌');
+            }
+        };
+
+        // INBOX SYSTEM
+        function loadMyPostedJobs() {
+            const container = document.getElementById('my-jobs-list');
+            onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'inbox'), (snap) => {
+                container.innerHTML = '';
+                const myApplicants = [];
+                snap.forEach(d => { if(d.data().jobOwner === user.uid) myApplicants.push({id: d.id, ...d.data()}); });
+
+                if(myApplicants.length === 0) {
+                    container.innerHTML = '<div class="bg-white p-8 rounded-2xl text-center border-2 border-dashed border-slate-200 text-slate-400">Belum ada pelamar di Inbox.</div>';
+                    return;
+                }
+
+                myApplicants.forEach(app => {
+                    const el = document.createElement('div');
+                    el.className = "bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex justify-between items-center";
+                    el.innerHTML = `
+                        <div>
+                            <span class="text-[10px] font-bold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded">Pelamar: ${app.jobTitle}</span>
+                            <h4 class="font-black text-slate-800 text-lg mt-1">${app.applicantName}</h4>
+                            <p class="text-xs text-slate-500">Exp: ${app.applicantExp} Thn | Tel: ${app.applicantPhone}</p>
+                        </div>
+                        <a href="https://wa.me/${app.applicantPhone}" target="_blank" class="bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-emerald-600 transition flex items-center gap-1">
+                             Chat Pelamar
+                        </a>
+                    `;
+                    container.appendChild(el);
+                });
+            });
+        }
+
+        function showModal(title, msg, icon) {
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-msg').innerText = msg;
+            document.getElementById('modal-icon').innerText = icon;
+            document.getElementById('notif-modal').classList.remove('hidden');
+        }
+        window.closeModal = () => document.getElementById('notif-modal').classList.add('hidden');
+
+        startAuth();
+    </script>
+</body>
+</html>
+
+```
